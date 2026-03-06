@@ -4,6 +4,7 @@ use nih_plug_egui::EguiState;
 
 use crate::rat::tone_filter::RatToneFilter;
 
+mod biquad;
 mod clipper;
 mod gain_section;
 mod hp_filter;
@@ -24,15 +25,15 @@ pub struct Rat {
     // буферы для оверсэмплинга
     pub input_buffer: Vec<f32>,
     //anti-alizing
-    pub anti_al_filter : tone_filter::RatToneFilter,
+    pub anti_al_filter : biquad::Biquad,
 	//gui
     pub editor_state : Arc<nih_plug_egui::EguiState>,
 }
 
 impl Rat {
     pub fn new(sample_rate: f32, oversampling: usize, buffer_size: usize) -> Self {
-        let mut anti_al_filter = RatToneFilter::new(sample_rate * oversampling as f32);
-        anti_al_filter.set_filter_value( (60_000.0 / sample_rate).log2());
+        let mut anti_al_filter = biquad::Biquad::new();
+        anti_al_filter.set_lowpass(sample_rate / 2.0, sample_rate * oversampling as f32);
         Self {
             params: Arc::new(rat_params::RatParams::default()),
             sample_rate,
