@@ -44,12 +44,11 @@ impl Plugin for rat::Rat {
         _context: &mut impl InitContext<Self>,
     ) -> bool {
         let params = self.params.clone();
-        let num_channels = audio_io_layout.main_input_channels;
-        *self = Rat::new(
-            buffer_config.sample_rate,
-            4,
-            num_channels,
-        );
+        let num_channels = match audio_io_layout.main_input_channels {
+            Some(val) => val.get(),
+            None => 1,
+        } as usize;
+        *self = Rat::new(buffer_config.sample_rate, 4, num_channels);
         self.params = params;
         true
     }
@@ -81,19 +80,19 @@ impl Plugin for rat::Rat {
 
             let (dry_level, wet_level) = (dry_wet.cos(), dry_wet.sin());
 
-            for channel in buffer.as_slice() {
+            for (channel_idx, channel) in buffer.as_slice().iter_mut().enumerate() {
                 for jndex in 0..self.oversampling {
                     let mut wet = jndex as f32 / znam * (channel[index + 1] - channel[index])
                         + channel[index];
 
-                    wet = self.hp_filter[jndex].process(wet);
-                    wet = self.gain_section[jndex].process(wet);
-                    wet = self.slew_limiter[jndex].process(wet);
-                    wet = self.clipper[jndex].process(wet);
-                    wet /= self.clipper[jndex].knee; //Normalization
-                    wet = self.tone_filter[jndex].process(wet);
-                    wet = self.anti_al_filter1[jndex].process(wet);
-                    wet = self.anti_al_filter2[jndex].process(wet);
+                    wet = self.hp_filter[channel_idx].process(wet);
+                    wet = self.gain_section[channel_idx].process(wet);
+                    wet = self.slew_limiter[channel_idx].process(wet);
+                    wet = self.clipper[channel_idx].process(wet);
+                    wet /= self.clipper[channel_idx].knee; //Normalization
+                    wet = self.tone_filter[channel_idx].process(wet);
+                    wet = self.anti_al_filter1[channel_idx].process(wet);
+                    wet = self.anti_al_filter2[channel_idx].process(wet);
                     out_acc += wet;
                 }
                 channel[index] = out_acc / self.oversampling as f32 * volume * wet_level
@@ -120,17 +119,18 @@ impl Plugin for rat::Rat {
                 .for_each(|s| s.set_filter_value(filter));
             let (dry_level, wet_level) = (dry_wet.cos(), dry_wet.sin());
 
-            for channel in buffer.as_slice() {
+            for (channel_idx, channel) in buffer.as_slice().iter_mut().enumerate() {
                 for _jndex in 0..self.oversampling {
                     let mut wet = channel[num_samples - 1];
 
-                    wet = self.hp_filter[num_samples - 1].process(wet);
-                    wet = self.gain_section[num_samples - 1].process(wet);
-                    wet = self.slew_limiter[num_samples - 1].process(wet);
-                    wet = self.clipper[num_samples - 1].process(wet);
-                    wet = self.tone_filter[num_samples - 1].process(wet);
-                    wet = self.anti_al_filter1[num_samples - 1].process(wet);
-                    wet = self.anti_al_filter2[num_samples - 1].process(wet);
+                    wet = self.hp_filter[channel_idx].process(wet);
+                    wet = self.gain_section[channel_idx].process(wet);
+                    wet = self.slew_limiter[channel_idx].process(wet);
+                    wet = self.clipper[channel_idx].process(wet);
+                    wet /= self.clipper[channel_idx].knee; //Normalization
+                    wet = self.tone_filter[channel_idx].process(wet);
+                    wet = self.anti_al_filter1[channel_idx].process(wet);
+                    wet = self.anti_al_filter2[channel_idx].process(wet);
                     out_acc += wet;
                 }
                 channel[num_samples - 1] = out_acc / self.oversampling as f32 * volume * wet_level
