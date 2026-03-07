@@ -1,3 +1,4 @@
+#[derive(Debug, Clone, Copy)]
 pub struct SlewLimiter {
     last_output: f32,
     max_delta: f32,

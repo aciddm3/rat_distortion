@@ -1,5 +1,6 @@
 use std::f32::consts::TAU;
 
+#[derive(Debug, Clone, Copy)]
 pub struct Biquad {
     b0: f32, b1: f32, b2: f32,
     a1: f32, a2: f32,
@@ -16,10 +17,9 @@ impl Biquad {
         }
     }
 
-    pub fn set_lowpass(&mut self, cutoff: f32, sample_rate: f32) {
+    pub fn set_lowpass(&mut self, cutoff: f32, q : f32, sample_rate: f32) {
         let theta = TAU * cutoff / sample_rate;
-        let d = 1.0 / 2.0f32.sqrt(); // Q-factor для Баттерворта
-        let beta = 0.5 * (1.0 - d * theta.sin()) / (1.0 + d * theta.sin());
+        let beta = 0.5 * (1.0 - q * theta.sin()) / (1.0 + q * theta.sin());
         let gamma = (0.5 + beta) * theta.cos();
         
         self.b0 = (0.5 + beta - gamma) / 2.0;

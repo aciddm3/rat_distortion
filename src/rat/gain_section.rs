@@ -1,3 +1,4 @@
+#[derive(Debug, Clone, Copy)]
 pub struct GainSection {
     pub gain_in_db: f32,
 }

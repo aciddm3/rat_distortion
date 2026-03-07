@@ -1,5 +1,6 @@
 use std::f32::consts::TAU;
 
+#[derive(Debug, Clone, Copy)]
 pub struct RatToneFilter {
     prev_output: f32,
     alpha: f32,

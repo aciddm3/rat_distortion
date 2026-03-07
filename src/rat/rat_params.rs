@@ -1,6 +1,7 @@
-use nih_plug::prelude::*;
 use nih_plug::params::FloatParam;
+use nih_plug::prelude::*;
 use nih_plug_derive::Params;
+use std::f32::consts::FRAC_PI_2;
 
 #[derive(Params)]
 pub struct RatParams {
@@ -25,11 +26,7 @@ impl Default for RatParams {
                     max: 40.0,
                 },
             ),
-            filter: FloatParam::new(
-                "Filter",
-                6.0,
-                FloatRange::Linear { min: 0.0, max: 6.0 },
-            ),
+            filter: FloatParam::new("Filter", 6.0, FloatRange::Linear { min: 0.0, max: 6.0 }),
             vol: FloatParam::new(
                 "Volume",
                 0.0,
@@ -38,7 +35,11 @@ impl Default for RatParams {
                     max: 20.0,
                 },
             ),
-            dry_wet: FloatParam::new("Blend", 1.0, FloatRange::Linear { min: 0.0, max: 1.0 }),
+            dry_wet: FloatParam::new(
+                "Blend",
+                FRAC_PI_2,
+                FloatRange::Linear { min: 0.0, max: FRAC_PI_2 },
+            ),
         }
     }
 }

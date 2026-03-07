@@ -1,13 +1,15 @@
-use std::f32::consts::FRAC_PI_2;
+use core::num;
 use std::num::NonZero;
 
 use nih_plug::plugin::Plugin;
 use nih_plug::prelude::*;
 
 use crate::rat::Rat;
+use crate::utils::DbToGain;
 
 mod gui;
 mod rat;
+mod utils;
 
 impl Plugin for rat::Rat {
     const NAME: &'static str = "Simplest Rat Emulation";
@@ -37,15 +39,16 @@ impl Plugin for rat::Rat {
 
     fn initialize(
         &mut self,
-        _audio_io_layout: &AudioIOLayout,
+        audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
         _context: &mut impl InitContext<Self>,
     ) -> bool {
         let params = self.params.clone();
+        let num_channels = audio_io_layout.main_input_channels;
         *self = Rat::new(
             buffer_config.sample_rate,
             4,
-            buffer_config.max_buffer_size as usize,
+            num_channels,
         );
         self.params = params;
         true
@@ -58,55 +61,81 @@ impl Plugin for rat::Rat {
         _context: &mut impl nih_plug::prelude::ProcessContext<Self>,
     ) -> nih_plug::prelude::ProcessStatus {
         let num_samples = buffer.samples();
+        let znam = self.oversampling as f32 - 1.0;
+        let mut out_acc = 0.0;
+        for index in 0..num_samples - 1 {
+            let (distortion_amount, filter, volume, dry_wet) = (
+                self.params.dist.smoothed.next(),
+                self.params.filter.smoothed.next(),
+                self.params.vol.smoothed.next().from_db_to_gain(), // trait для этого метода реализован в отдельном файле
+                self.params.dry_wet.smoothed.next(),
+            );
 
-        for samples in buffer.as_slice() {
-            self.input_buffer.clear();
-            let mut out_acc = 0.0;
-            let znam = self.oversampling as f32 - 1.0;
-            for index in 0..num_samples - 1 {
+            self.gain_section
+                .iter_mut()
+                .for_each(|s| s.gain_in_db = distortion_amount);
+
+            self.tone_filter
+                .iter_mut()
+                .for_each(|s| s.set_filter_value(filter));
+
+            let (dry_level, wet_level) = (dry_wet.cos(), dry_wet.sin());
+
+            for channel in buffer.as_slice() {
                 for jndex in 0..self.oversampling {
-                    let val = samples[index]
-                        + (samples[index + 1] - samples[index]) * jndex as f32 / znam;
-                    self.input_buffer.push(val);
+                    let mut wet = jndex as f32 / znam * (channel[index + 1] - channel[index])
+                        + channel[index];
+
+                    wet = self.hp_filter[jndex].process(wet);
+                    wet = self.gain_section[jndex].process(wet);
+                    wet = self.slew_limiter[jndex].process(wet);
+                    wet = self.clipper[jndex].process(wet);
+                    wet /= self.clipper[jndex].knee; //Normalization
+                    wet = self.tone_filter[jndex].process(wet);
+                    wet = self.anti_al_filter1[jndex].process(wet);
+                    wet = self.anti_al_filter2[jndex].process(wet);
+                    out_acc += wet;
                 }
+                channel[index] = out_acc / self.oversampling as f32 * volume * wet_level
+                    + channel[index] * dry_level;
+                out_acc = 0.0;
             }
+        }
+        {
+            // for num_samples - 1, так как это отдельный случай
+            let (distortion_amount, filter, volume, dry_wet) = (
+                self.params.dist.smoothed.next(), // преобразование не нужно, так как GainSection работает именно с дБ
+                self.params.filter.smoothed.next(),
+                self.params.vol.smoothed.next().from_db_to_gain(),
+                self.params.dry_wet.smoothed.next(), // Изменил параметр так,
+                                                     // чтобы его максимум был FRAC_PI_2,
+                                                     // чтобы каждый раз не денормировать аргумент синуса и косинуса
+            );
+            self.gain_section
+                .iter_mut()
+                .for_each(|s| s.gain_in_db = distortion_amount);
 
-            for _ in 0..self.oversampling {
-                self.input_buffer.push(samples[num_samples - 1]);
-            }
+            self.tone_filter
+                .iter_mut()
+                .for_each(|s| s.set_filter_value(filter));
+            let (dry_level, wet_level) = (dry_wet.cos(), dry_wet.sin());
 
-            let (mut distortion_amount, mut filter, mut volume, mut dry_wet) = (0.0, 0.0, 0.0, 0.0);
+            for channel in buffer.as_slice() {
+                for _jndex in 0..self.oversampling {
+                    let mut wet = channel[num_samples - 1];
 
-            for (index, x) in self.input_buffer.iter().enumerate() {
-                let mut wet = *x;
-                if index % self.oversampling == 0 {
-                    (distortion_amount, filter, volume, dry_wet) = (
-                        10f32.powf(self.params.dist.smoothed.next() / 20.0),
-                        self.params.filter.smoothed.next(),
-                        10f32.powf(self.params.vol.smoothed.next() / 20.0),
-                        self.params.dry_wet.smoothed.next() * FRAC_PI_2,
-                    );
+                    wet = self.hp_filter[num_samples - 1].process(wet);
+                    wet = self.gain_section[num_samples - 1].process(wet);
+                    wet = self.slew_limiter[num_samples - 1].process(wet);
+                    wet = self.clipper[num_samples - 1].process(wet);
+                    wet = self.tone_filter[num_samples - 1].process(wet);
+                    wet = self.anti_al_filter1[num_samples - 1].process(wet);
+                    wet = self.anti_al_filter2[num_samples - 1].process(wet);
+                    out_acc += wet;
                 }
-                self.gain_section.gain_in_db = distortion_amount;
-                self.tone_filter.set_filter_value(filter);
-
-                wet = self.hp_filter.process(wet);
-                wet = self.gain_section.process(wet);
-                wet = self.slew_limiter.process(wet);
-                wet = self.clipper.process(wet);
-                wet /= self.clipper.knee; //Normalization
-                wet = self.tone_filter.process(wet);
-                wet = self.anti_al_filter.process(wet);
-                out_acc += wet;
-
-                if index % self.oversampling == self.oversampling-1 {
-                    let avg_val = out_acc
-                        / self.oversampling as f32;
-                    out_acc = 0.0;
-                    let index_offset = index / self.oversampling;
-                    samples[index_offset] =
-                        avg_val * volume * dry_wet.sin() + samples[index_offset] * dry_wet.cos();
-                }
+                channel[num_samples - 1] = out_acc / self.oversampling as f32 * volume * wet_level
+                    + channel[num_samples - 1] * dry_level;
+                out_acc = 0.0;
             }
         }
         ProcessStatus::Normal
