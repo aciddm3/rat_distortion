@@ -6,10 +6,10 @@ mod biquad;
 mod clipper;
 mod gain_section;
 mod hp_filter;
+mod interpolation;
 mod rat_params;
 mod slew_limiter;
 mod tone_filter;
-mod interpolation;
 
 pub struct Rat {
     pub params: Arc<rat_params::RatParams>,
@@ -21,7 +21,8 @@ pub struct Rat {
     pub slew_limiter: Vec<slew_limiter::SlewLimiter>,
     pub clipper: Vec<clipper::SoftClipper>,
     pub tone_filter: Vec<tone_filter::RatToneFilter>,
-    //anti-alizing
+    //anti-al
+    pub resamplers: Vec<interpolation::SincResampler>,
     pub anti_al_filter1: Vec<biquad::Biquad>,
     pub anti_al_filter2: Vec<biquad::Biquad>,
     //gui
@@ -35,6 +36,7 @@ impl Rat {
         anti_al_filter1.set_lowpass(sample_rate / 2.0, 0.5412, sample_rate * oversampling as f32);
         anti_al_filter2.set_lowpass(sample_rate / 2.0, 1.3065, sample_rate * oversampling as f32);
         Self {
+            resamplers: vec![interpolation::SincResampler::new(oversampling, 8); num_channels],
             params: Arc::new(rat_params::RatParams::default()),
             sample_rate,
             oversampling,
