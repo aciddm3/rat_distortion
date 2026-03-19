@@ -25,6 +25,7 @@ pub struct Rat {
     pub resamplers: Vec<interpolation::SincResampler>,
     pub anti_al_filter1: Vec<biquad::Biquad>,
     pub anti_al_filter2: Vec<biquad::Biquad>,
+    pub decimators : Vec<interpolation::SincDecimator>,
     //gui
     pub editor_state: Arc<nih_plug_egui::EguiState>,
 }
@@ -36,7 +37,6 @@ impl Rat {
         anti_al_filter1.set_lowpass(sample_rate / 2.0, 0.5412, sample_rate * oversampling as f32);
         anti_al_filter2.set_lowpass(sample_rate / 2.0, 1.3065, sample_rate * oversampling as f32);
         Self {
-            resamplers: vec![interpolation::SincResampler::new(oversampling, 8); num_channels],
             params: Arc::new(rat_params::RatParams::default()),
             sample_rate,
             oversampling,
@@ -58,8 +58,10 @@ impl Rat {
                 num_channels
             ],
             editor_state: EguiState::from_size(160, 320),
+            resamplers: vec![interpolation::SincResampler::new(oversampling, 8); num_channels],
             anti_al_filter1: vec![anti_al_filter1; num_channels],
             anti_al_filter2: vec![anti_al_filter2; num_channels],
+            decimators : vec![interpolation::SincDecimator::new(oversampling, 8);num_channels]
         }
     }
 }

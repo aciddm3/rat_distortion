@@ -11,7 +11,7 @@ mod rat;
 mod utils;
 
 impl Plugin for rat::Rat {
-    const NAME: &'static str = "Simplest Rat Emulation";
+    const NAME: &'static str = "aciddm_rat";
 
     const VENDOR: &'static str = "Gemma";
 
@@ -59,8 +59,7 @@ impl Plugin for rat::Rat {
         _context: &mut impl nih_plug::prelude::ProcessContext<Self>,
     ) -> nih_plug::prelude::ProcessStatus {
         let num_samples = buffer.samples();
-        let mut out_acc = 0.0;
-        for index in 0..num_samples - 1 {
+        for index in 0..num_samples {
             let (distortion_amount, filter, volume, dry_wet) = (
                 self.params.dist.smoothed.next().from_db_to_gain(),
                 self.params.filter.smoothed.next(),
@@ -88,45 +87,11 @@ impl Plugin for rat::Rat {
                     wet = self.clipper[channel_idx].process(wet);
                     wet = self.tone_filter[channel_idx].process(wet);
                     wet = self.anti_al_filter1[channel_idx].process(wet);
-                    out_acc += self.anti_al_filter2[channel_idx].process(wet);
+                    wet = self.anti_al_filter2[channel_idx].process(wet);
+                    self.decimators[channel_idx].process_oversampled(wet);
                 }
-                channel[index] = out_acc / self.oversampling as f32 * volume * wet_level
+                channel[index] = self.decimators[channel_idx].get_output() * volume * wet_level
                     + channel[index] * dry_level;
-                out_acc = 0.0;
-            }
-        }
-        {
-            // for num_samples - 1, так как это отдельный случай
-            let (distortion_amount, filter, volume, dry_wet) = (
-                self.params.dist.smoothed.next().from_db_to_gain(),
-                self.params.filter.smoothed.next(),
-                self.params.vol.smoothed.next().from_db_to_gain(),
-                self.params.dry_wet.smoothed.next(),
-            );
-            self.gain_section.plain_gain = distortion_amount;
-
-            self.tone_filter
-                .iter_mut()
-                .for_each(|s| s.set_filter_value(filter));
-            let (dry_level, wet_level) = (dry_wet.cos(), dry_wet.sin());
-
-            for (channel_idx, channel) in buffer.as_slice().iter_mut().enumerate() {
-                self.resamplers[channel_idx].push_sample(channel[num_samples - 1]);
-
-                for jndex in 0..self.oversampling {
-                    let mut wet = self.resamplers[channel_idx].get_phase(jndex);
-
-                    wet = self.hp_filter[channel_idx].process(wet);
-                    wet = self.gain_section.process(wet);
-                    wet = self.slew_limiter[channel_idx].process(wet);
-                    wet = self.clipper[channel_idx].process(wet);
-                    wet = self.tone_filter[channel_idx].process(wet);
-                    wet = self.anti_al_filter1[channel_idx].process(wet);
-                    out_acc += self.anti_al_filter2[channel_idx].process(wet);
-                }
-                channel[num_samples - 1] = out_acc / self.oversampling as f32 * volume * wet_level
-                    + channel[num_samples - 1] * dry_level;
-                out_acc = 0.0;
             }
         }
         ProcessStatus::Normal
@@ -141,7 +106,7 @@ impl Vst3Plugin for Rat {
     const VST3_CLASS_ID: [u8; 16] = [23, 65, 12, 82, 56, 82, 45, 98, 95, 14, 63, 85, 5, 7, 98, 88]; // generated randomly
 
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Distortion, Vst3SubCategory::Mono];
+        &[Vst3SubCategory::Distortion];
 }
 
 nih_export_vst3!(Rat);

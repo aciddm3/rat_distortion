@@ -23,7 +23,7 @@ impl Default for RatParams {
                 0.0,
                 FloatRange::Linear {
                     min: 0.0,
-                    max: 40.0,
+                    max: 60.0,
                 },
             ),
             filter: FloatParam::new("Filter", 6.0, FloatRange::Linear { min: 0.0, max: 6.0 }),
