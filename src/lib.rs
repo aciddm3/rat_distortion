@@ -59,7 +59,6 @@ impl Plugin for rat::Rat {
         _context: &mut impl nih_plug::prelude::ProcessContext<Self>,
     ) -> nih_plug::prelude::ProcessStatus {
         let num_samples = buffer.samples();
-        let znam = self.oversampling as f32 - 1.0;
         let mut out_acc = 0.0;
         for index in 0..num_samples - 1 {
             let (distortion_amount, filter, volume, dry_wet) = (
@@ -78,9 +77,10 @@ impl Plugin for rat::Rat {
             let (dry_level, wet_level) = (dry_wet.cos(), dry_wet.sin());
 
             for (channel_idx, channel) in buffer.as_slice().iter_mut().enumerate() {
+                self.resamplers[channel_idx].push_sample(channel[index]);
+
                 for jndex in 0..self.oversampling {
-                    let mut wet = jndex as f32 / znam * (channel[index + 1] - channel[index])
-                        + channel[index];
+                    let mut wet = self.resamplers[channel_idx].get_phase(jndex);
 
                     wet = self.hp_filter[channel_idx].process(wet);
                     wet = self.gain_section.process(wet);
@@ -111,8 +111,10 @@ impl Plugin for rat::Rat {
             let (dry_level, wet_level) = (dry_wet.cos(), dry_wet.sin());
 
             for (channel_idx, channel) in buffer.as_slice().iter_mut().enumerate() {
-                for _jndex in 0..self.oversampling {
-                    let mut wet = channel[num_samples - 1];
+                self.resamplers[channel_idx].push_sample(channel[num_samples - 1]);
+
+                for jndex in 0..self.oversampling {
+                    let mut wet = self.resamplers[channel_idx].get_phase(jndex);
 
                     wet = self.hp_filter[channel_idx].process(wet);
                     wet = self.gain_section.process(wet);
