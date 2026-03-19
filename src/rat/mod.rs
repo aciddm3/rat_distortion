@@ -1,4 +1,4 @@
-use std::{num::NonZero, sync::Arc};
+use std::sync::Arc;
 
 use nih_plug_egui::EguiState;
 
@@ -9,6 +9,7 @@ mod hp_filter;
 mod rat_params;
 mod slew_limiter;
 mod tone_filter;
+mod interpolation;
 
 pub struct Rat {
     pub params: Arc<rat_params::RatParams>,
@@ -16,7 +17,7 @@ pub struct Rat {
     pub oversampling: usize,
     // модули схемы:
     pub hp_filter: Vec<hp_filter::HighPass>,
-    pub gain_section: Vec<gain_section::GainSection>,
+    pub gain_section: gain_section::GainSection,
     pub slew_limiter: Vec<slew_limiter::SlewLimiter>,
     pub clipper: Vec<clipper::SoftClipper>,
     pub tone_filter: Vec<tone_filter::RatToneFilter>,
@@ -41,7 +42,7 @@ impl Rat {
                 hp_filter::HighPass::new(100.00, sample_rate * oversampling as f32,);
                 num_channels
             ],
-            gain_section: vec![gain_section::GainSection { gain_in_db: 0.0 }; num_channels],
+            gain_section: gain_section::GainSection { plain_gain: 1.0 },
             slew_limiter: vec![
                 slew_limiter::SlewLimiter::new(
                     300_000.0,
@@ -63,6 +64,6 @@ impl Rat {
 
 impl Default for Rat {
     fn default() -> Self {
-        Self::new(44100.0, 4, 1)
+        Self::new(44100.0, 4, 2)
     }
 }

@@ -1,4 +1,3 @@
-use core::num;
 use std::num::NonZero;
 
 use nih_plug::plugin::Plugin;
@@ -23,8 +22,8 @@ impl Plugin for rat::Rat {
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
     const AUDIO_IO_LAYOUTS: &'static [nih_plug::prelude::AudioIOLayout] = &[AudioIOLayout {
-        main_input_channels: NonZero::new(1),
-        main_output_channels: NonZero::new(1),
+        main_input_channels: NonZero::new(2),
+        main_output_channels: NonZero::new(2),
         aux_input_ports: &[],
         aux_output_ports: &[],
         names: PortNames::const_default(),
@@ -64,15 +63,13 @@ impl Plugin for rat::Rat {
         let mut out_acc = 0.0;
         for index in 0..num_samples - 1 {
             let (distortion_amount, filter, volume, dry_wet) = (
-                self.params.dist.smoothed.next(),
+                self.params.dist.smoothed.next().from_db_to_gain(),
                 self.params.filter.smoothed.next(),
-                self.params.vol.smoothed.next().from_db_to_gain(), // trait для этого метода реализован в отдельном файле
+                self.params.vol.smoothed.next().from_db_to_gain(),
                 self.params.dry_wet.smoothed.next(),
             );
 
-            self.gain_section
-                .iter_mut()
-                .for_each(|s| s.gain_in_db = distortion_amount);
+            self.gain_section.plain_gain = distortion_amount;
 
             self.tone_filter
                 .iter_mut()
@@ -86,14 +83,12 @@ impl Plugin for rat::Rat {
                         + channel[index];
 
                     wet = self.hp_filter[channel_idx].process(wet);
-                    wet = self.gain_section[channel_idx].process(wet);
+                    wet = self.gain_section.process(wet);
                     wet = self.slew_limiter[channel_idx].process(wet);
                     wet = self.clipper[channel_idx].process(wet);
-                    wet /= self.clipper[channel_idx].knee; //Normalization
                     wet = self.tone_filter[channel_idx].process(wet);
                     wet = self.anti_al_filter1[channel_idx].process(wet);
-                    wet = self.anti_al_filter2[channel_idx].process(wet);
-                    out_acc += wet;
+                    out_acc += self.anti_al_filter2[channel_idx].process(wet);
                 }
                 channel[index] = out_acc / self.oversampling as f32 * volume * wet_level
                     + channel[index] * dry_level;
@@ -103,16 +98,12 @@ impl Plugin for rat::Rat {
         {
             // for num_samples - 1, так как это отдельный случай
             let (distortion_amount, filter, volume, dry_wet) = (
-                self.params.dist.smoothed.next(), // преобразование не нужно, так как GainSection работает именно с дБ
+                self.params.dist.smoothed.next().from_db_to_gain(),
                 self.params.filter.smoothed.next(),
                 self.params.vol.smoothed.next().from_db_to_gain(),
-                self.params.dry_wet.smoothed.next(), // Изменил параметр так,
-                                                     // чтобы его максимум был FRAC_PI_2,
-                                                     // чтобы каждый раз не денормировать аргумент синуса и косинуса
+                self.params.dry_wet.smoothed.next(),
             );
-            self.gain_section
-                .iter_mut()
-                .for_each(|s| s.gain_in_db = distortion_amount);
+            self.gain_section.plain_gain = distortion_amount;
 
             self.tone_filter
                 .iter_mut()
@@ -124,14 +115,12 @@ impl Plugin for rat::Rat {
                     let mut wet = channel[num_samples - 1];
 
                     wet = self.hp_filter[channel_idx].process(wet);
-                    wet = self.gain_section[channel_idx].process(wet);
+                    wet = self.gain_section.process(wet);
                     wet = self.slew_limiter[channel_idx].process(wet);
                     wet = self.clipper[channel_idx].process(wet);
-                    wet /= self.clipper[channel_idx].knee; //Normalization
                     wet = self.tone_filter[channel_idx].process(wet);
                     wet = self.anti_al_filter1[channel_idx].process(wet);
-                    wet = self.anti_al_filter2[channel_idx].process(wet);
-                    out_acc += wet;
+                    out_acc += self.anti_al_filter2[channel_idx].process(wet);
                 }
                 channel[num_samples - 1] = out_acc / self.oversampling as f32 * volume * wet_level
                     + channel[num_samples - 1] * dry_level;

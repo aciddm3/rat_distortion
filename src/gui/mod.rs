@@ -2,7 +2,7 @@ use nih_plug::editor::Editor;
 use nih_plug::prelude::*;
 use nih_plug_egui::{
     create_egui_editor,
-    egui::{self, vec2, CentralPanel, Color32, RichText},
+    egui::{vec2, CentralPanel, Color32, RichText},
 };
 
 use crate::gui::param_knob::ParamKnob;
@@ -10,7 +10,7 @@ use crate::gui::param_knob::ParamKnob;
 mod param_knob;
 
 impl crate::rat::Rat {
-    pub fn create_gui(&mut self, async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+    pub fn create_gui(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
         let params = self.params.clone();
         create_egui_editor(
             self.editor_state.clone(),

@@ -1,15 +1,11 @@
 #[derive(Debug, Clone, Copy)]
 pub struct GainSection {
-    pub gain_in_db: f32,
+    pub plain_gain: f32,
 }
 
 impl GainSection {
+    #[inline]
     pub fn process(&self, input: f32) -> f32 {
-		db_to_gain(self.gain_in_db) * input
+		self.plain_gain * input
 	}
-}
-
-#[inline]
-fn db_to_gain(db: f32) -> f32 {
-    10f32.powf(db / 20.0)
 }
