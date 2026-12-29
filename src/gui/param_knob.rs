@@ -55,7 +55,7 @@ impl<'a> nih_plug_egui::egui::Widget for ParamKnob<'a> {
             ];
 
             ui.painter()
-                .circle_stroke(center, 0.9 * knob_radius, Stroke::new(0.6, self.color));
+                .circle_stroke(center, 0.9 * knob_radius, Stroke::new(0.6_f32, self.color));
             ui.painter()
                 .add(Shape::Path(nih_plug_egui::egui::epaint::PathShape {
                     points: stick_points,

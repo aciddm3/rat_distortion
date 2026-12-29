@@ -105,8 +105,19 @@ impl Plugin for rat::Rat {
 impl Vst3Plugin for Rat {
     const VST3_CLASS_ID: [u8; 16] = [23, 65, 12, 82, 56, 82, 45, 98, 95, 14, 63, 85, 5, 7, 98, 88]; // generated randomly
 
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Distortion];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Distortion];
+}
+
+impl ClapPlugin for Rat {
+    const CLAP_ID: &'static str = "https:\\aciddm3/rat";
+
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Yet anouther ProCo Rat emulator");
+
+    const CLAP_MANUAL_URL: Option<&'static str> = None;
+
+    const CLAP_SUPPORT_URL: Option<&'static str> = None;
+
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::Distortion];
 }
 
 nih_export_vst3!(Rat);

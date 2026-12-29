@@ -9,18 +9,18 @@ pub struct HighPass {
 }
 
 impl HighPass {
-    pub fn new(cutoff: f32, sample_rate: f32) -> Self {
+    pub fn new(cutoff_frequency: f32, sample_rate: f32) -> Self {
         Self {
             prev_input: 0.0,
             prev_output: 0.0,
-            alpha: sample_rate / (sample_rate + TAU * cutoff),
+            alpha: sample_rate / (sample_rate + TAU * cutoff_frequency),
             sample_rate,
         }
     }
 
-    pub fn set_cutoff(&mut self, cutoff: f32) {
-        let znam = (self.sample_rate + TAU * cutoff).max(1e-6);
-        self.alpha = self.sample_rate / znam;
+    pub fn set_cutoff(&mut self, cutoff_frequency: f32) {
+        let div = (self.sample_rate + TAU * cutoff_frequency).max(1e-6);
+        self.alpha = self.sample_rate / div;
     }
 
     pub fn process(&mut self, input: f32) -> f32 {

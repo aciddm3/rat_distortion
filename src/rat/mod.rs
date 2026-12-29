@@ -2,11 +2,12 @@ use std::sync::Arc;
 
 use nih_plug_egui::EguiState;
 
+use anti_aliasing_tools::*;
+
 mod biquad;
 mod clipper;
 mod gain_section;
 mod hp_filter;
-mod interpolation;
 mod rat_params;
 mod slew_limiter;
 mod tone_filter;
@@ -22,10 +23,10 @@ pub struct Rat {
     pub clipper: Vec<clipper::SoftClipper>,
     pub tone_filter: Vec<tone_filter::RatToneFilter>,
     //anti-al
-    pub resamplers: Vec<interpolation::SincResampler>,
+    pub resamplers: Vec<SincResampler>,
     pub anti_al_filter1: Vec<biquad::Biquad>,
     pub anti_al_filter2: Vec<biquad::Biquad>,
-    pub decimators : Vec<interpolation::SincDecimator>,
+    pub decimators : Vec<SincDecimator>,
     //gui
     pub editor_state: Arc<nih_plug_egui::EguiState>,
 }
@@ -41,7 +42,7 @@ impl Rat {
             sample_rate,
             oversampling,
             hp_filter: vec![
-                hp_filter::HighPass::new(100.00, sample_rate * oversampling as f32,);
+                hp_filter::HighPass::new(7.2, sample_rate * oversampling as f32,);
                 num_channels
             ],
             gain_section: gain_section::GainSection { plain_gain: 1.0 },
@@ -58,10 +59,10 @@ impl Rat {
                 num_channels
             ],
             editor_state: EguiState::from_size(160, 320),
-            resamplers: vec![interpolation::SincResampler::new(oversampling, 8); num_channels],
+            resamplers: vec![SincResampler::new(oversampling, 8); num_channels],
             anti_al_filter1: vec![anti_al_filter1; num_channels],
             anti_al_filter2: vec![anti_al_filter2; num_channels],
-            decimators : vec![interpolation::SincDecimator::new(oversampling, 8);num_channels]
+            decimators : vec![SincDecimator::new(oversampling, 8);num_channels]
         }
     }
 }

@@ -17,3 +17,4 @@ crate-type = ["cdylib"]
 nih_plug = {git = "https://github.com/robbert-vdh/nih-plug.git", features = ["vst3"]}
 nih_plug_derive = {git = "https://github.com/robbert-vdh/nih-plug.git"}
 nih_plug_egui = {git = "https://github.com/robbert-vdh/nih-plug.git"}
+anti_aliasing_tools = {git = "https://github.com/aciddm3/anti_aliasing_tools.git"}
